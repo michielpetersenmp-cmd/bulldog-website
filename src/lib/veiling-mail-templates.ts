@@ -137,3 +137,41 @@ export function getVeilingWinnerTemplate(
     html: `<!doctype html><html lang="nl"><body style="margin:0;background:#f4f2ed;font-family:Arial,sans-serif;color:#17324a"><div style="max-width:620px;margin:0 auto;padding:24px 14px"><div style="background:#123d63;color:#fff;padding:22px;border-radius:16px 16px 0 0"><p style="margin:0;color:#f7c84b;font-weight:700">STICHTING BULLDOG STEUNFONDS NEDERLAND</p><h1 style="margin:8px 0 0;font-size:28px">Gefeliciteerd!</h1></div><div style="background:#fff;padding:26px;border-radius:0 0 16px 16px">${testNotice}<p style="font-size:17px;line-height:1.6">Beste ${safeName},</p><p style="font-size:16px;line-height:1.6">Je bent de winnaar van <strong>kavel ${formattedLot} · ${safeTitle}</strong> met een eindbod van <strong>${formattedAmount}</strong>. Binnen Nederland komt € 6,95 verzendkosten bij je gewonnen bod. Voor verzending naar België zijn de verzendkosten € 10,00. Win je meerdere kavels, dan betaal je de verzendkosten maar één keer.</p><div style="margin:22px 0;padding:16px;border-radius:10px;background:#fff9df;border:1px solid #f7c84b"><strong>Wat moet je nu doen?</strong><p style="margin:8px 0 0;line-height:1.6">Beantwoord deze e-mail met je volledige naam, straat en huisnummer, postcode, woonplaats en land. Daarna sturen wij je per e-mail een Tikkie-link voor het eindbod en de verzendkosten.</p></div><p style="margin:28px 0"><a href="${safeUrl}" style="display:inline-block;background:#123d63;color:#fff;text-decoration:none;padding:14px 22px;border-radius:9px;font-weight:700">Bekijk Mijn veiling</a></p><p style="font-size:16px;line-height:1.6;margin-top:30px">Met vriendelijke groet,<br><strong>Stichting Bulldog Steunfonds Nederland</strong></p></div></div></body></html>`,
   };
 }
+
+
+export type VeilingWinnerMailItem = {
+  lotNumber: number;
+  title: string;
+  amount: number;
+};
+
+export function getVeilingWinnerSummaryTemplate(
+  name: string,
+  items: VeilingWinnerMailItem[],
+  accountUrl: string,
+  testMode: boolean
+) {
+  const safeName = escapeHtml(name);
+  const safeUrl = escapeHtml(accountUrl);
+  const sortedItems = [...items].sort((a, b) => a.lotNumber - b.lotNumber);
+  const totalAmount = sortedItems.reduce((sum, item) => sum + item.amount, 0);
+  const formatAmount = (amount: number) => new Intl.NumberFormat("nl-NL", {
+    style: "currency", currency: "EUR", maximumFractionDigits: 0,
+  }).format(amount);
+  const rows = sortedItems.map(item => {
+    const formattedLot = String(item.lotNumber).padStart(3, "0");
+    return `<tr><td style="padding:10px;border-bottom:1px solid #e2e8f0;vertical-align:top"><strong>Kavel ${formattedLot}</strong><br><span style="color:#475569">${escapeHtml(item.title)}</span></td><td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;white-space:nowrap;vertical-align:top"><strong>${formatAmount(item.amount)}</strong></td></tr>`;
+  }).join("");
+  const testNotice = testMode
+    ? '<div style="border:2px solid #f7c84b;background:#fff9df;padding:12px;border-radius:9px;font-weight:700">TESTMODUS — deze winnaar-mail is alleen naar de eigen mailbox van de stichting gestuurd.</div>'
+    : "";
+  const itemCount = sortedItems.length;
+  const subject = testMode
+    ? `[TEST] Gefeliciteerd, je hebt ${itemCount === 1 ? "een kavel" : `${itemCount} kavels`} gewonnen`
+    : `Gefeliciteerd, je hebt ${itemCount === 1 ? "een kavel" : `${itemCount} kavels`} gewonnen`;
+
+  return {
+    subject,
+    html: `<!doctype html><html lang="nl"><body style="margin:0;background:#f4f2ed;font-family:Arial,sans-serif;color:#17324a"><div style="max-width:620px;margin:0 auto;padding:24px 14px"><div style="background:#123d63;color:#fff;padding:22px;border-radius:16px 16px 0 0"><p style="margin:0;color:#f7c84b;font-weight:700">STICHTING BULLDOG STEUNFONDS NEDERLAND</p><h1 style="margin:8px 0 0;font-size:28px">Gefeliciteerd!</h1></div><div style="background:#fff;padding:26px;border-radius:0 0 16px 16px">${testNotice}<p style="font-size:17px;line-height:1.6">Beste ${safeName},</p><p style="font-size:16px;line-height:1.6">Je hebt ${itemCount === 1 ? "het onderstaande kavel" : "de onderstaande kavels"} gewonnen bij onze Bulldogveiling:</p><table role="presentation" style="width:100%;border-collapse:collapse;margin:20px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px"><tbody>${rows}<tr><td style="padding:12px 10px;font-size:17px"><strong>Totaal gewonnen biedingen</strong></td><td style="padding:12px 10px;text-align:right;white-space:nowrap;font-size:17px"><strong>${formatAmount(totalAmount)}</strong></td></tr></tbody></table><p style="font-size:16px;line-height:1.6">Binnen Nederland komt hier eenmaal € 6,95 verzendkosten bij. Voor verzending naar België zijn de verzendkosten eenmaal € 10,00.</p><div style="margin:22px 0;padding:16px;border-radius:10px;background:#fff9df;border:1px solid #f7c84b"><strong>Wat moet je nu doen?</strong><p style="margin:8px 0 0;line-height:1.6">Beantwoord deze e-mail met je volledige naam, straat en huisnummer, postcode, woonplaats en land. Daarna sturen wij je per e-mail één Tikkie-link voor het totaalbedrag en de verzendkosten.</p></div><p style="margin:28px 0"><a href="${safeUrl}" style="display:inline-block;background:#123d63;color:#fff;text-decoration:none;padding:14px 22px;border-radius:9px;font-weight:700">Bekijk Mijn veiling</a></p><p style="font-size:16px;line-height:1.6;margin-top:30px">Met vriendelijke groet,<br><strong>Stichting Bulldog Steunfonds Nederland</strong></p></div></div></body></html>`,
+  };
+}

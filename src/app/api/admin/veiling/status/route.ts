@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { sendVeilingParticipantMail } from "@/lib/veiling-mail";
-import { getVeilingStartedTemplate, getVeilingWinnerTemplate } from "@/lib/veiling-mail-templates";
+import { getVeilingStartedTemplate, getVeilingWinnerSummaryTemplate } from "@/lib/veiling-mail-templates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -80,22 +80,57 @@ export async function POST(request: Request) {
   const participantById = new Map((participants || []).map(item => [item.id, item]));
   const lotById = new Map((lots || []).map(item => [Number(item.id), item]));
   const unsent = (winners || []).filter(winner => !winner.notified);
-  const sentCount = await inBatches(unsent, async winner => {
-    const participant = participantById.get(winner.participant_id);
-    const lot = lotById.get(Number(winner.lot_id));
-    if (!participant || !lot) return false;
+  const winnerGroups = new Map<string, typeof unsent>();
+  for (const winner of unsent) {
+    const existing = winnerGroups.get(winner.participant_id) || [];
+    existing.push(winner);
+    winnerGroups.set(winner.participant_id, existing);
+  }
+  const pendingGroups = Array.from(winnerGroups.entries());
+
+  const sentCount = await inBatches(pendingGroups, async ([participantId, participantWinners]) => {
+    const participant = participantById.get(participantId);
+    if (!participant) return false;
+
+    const mailItems = participantWinners.map(winner => {
+      const lot = lotById.get(Number(winner.lot_id));
+      return lot ? {
+        lotNumber: lot.lot_number,
+        title: lot.title,
+        amount: winner.amount,
+      } : null;
+    }).filter((item): item is NonNullable<typeof item> => item !== null);
+
+    if (mailItems.length !== participantWinners.length) return false;
+
     try {
-      await sendVeilingParticipantMail(participant.email, getVeilingWinnerTemplate(
-        participant.name, lot.lot_number, lot.title, winner.amount, `${origin}/veiling/mijn-account`, false
-      ));
+      await sendVeilingParticipantMail(
+        participant.email,
+        getVeilingWinnerSummaryTemplate(
+          participant.name,
+          mailItems,
+          `${origin}/veiling/mijn-account`,
+          false
+        )
+      );
+
       const notifiedAt = new Date().toISOString();
-      await Promise.all([
-        admin.from("veiling_winners").update({ notified: true, notified_at: notifiedAt }).eq("lot_id", winner.lot_id),
-        admin.from("veiling_outbox").update({ delivered: true, delivered_at: notifiedAt }).eq("event_type", "winner").eq("lot_id", winner.lot_id),
+      const lotIds = participantWinners.map(winner => winner.lot_id);
+      const [winnerUpdate, outboxUpdate] = await Promise.all([
+        admin.from("veiling_winners").update({ notified: true, notified_at: notifiedAt }).in("lot_id", lotIds),
+        admin.from("veiling_outbox").update({ delivered: true, delivered_at: notifiedAt }).eq("event_type", "winner").in("lot_id", lotIds),
       ]);
-      winner.notified = true;
+      if (winnerUpdate.error || outboxUpdate.error) throw new Error("Winnaarsmail kon niet als verzonden worden gemarkeerd");
+
+      participantWinners.forEach(winner => { winner.notified = true; });
       return true;
-    } catch { return false; }
+    } catch (error) {
+      console.error("Gecombineerde winnaarsmail verzenden mislukt", {
+        participantId,
+        error: error instanceof Error ? error.message : "Onbekende SMTP-fout",
+      });
+      return false;
+    }
   });
 
   const items = (winners || []).map(winner => {
@@ -107,5 +142,5 @@ export async function POST(request: Request) {
       amount: winner.amount, notified: winner.notified,
     };
   });
-  return NextResponse.json({ ok: true, biddingEnabled: false, winnerCount: items.length, sentCount, failedCount: unsent.length - sentCount, items });
+  return NextResponse.json({ ok: true, biddingEnabled: false, winnerCount: items.length, sentCount, failedCount: pendingGroups.length - sentCount, items });
 }

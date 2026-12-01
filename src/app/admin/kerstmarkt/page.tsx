@@ -43,7 +43,14 @@ export default async function KerstmarktAdminPage() {
     })
     .sort((a, b) => a.lotNumber - b.lotNumber);
 
-  const settings = settingsResult.data;
+  const settings = {
+    enabled: Boolean(settingsResult.data?.enabled),
+    closesAt: settingsResult.data?.closes_at || "2026-12-20T19:00:00Z",
+    shippingNl: Number(settingsResult.data?.shipping_nl || 6.95),
+    shippingBe: Number(settingsResult.data?.shipping_be || 10),
+    reservationHours: Number(settingsResult.data?.reservation_hours || 48),
+  };
+
   return <div className="min-h-screen bg-bg">
     <AdminNav />
     <main className="mx-auto max-w-7xl px-4 py-8">
@@ -55,18 +62,11 @@ export default async function KerstmarktAdminPage() {
         </div>
         <a href="/kerstmarkt" target="_blank" rel="noopener noreferrer" className="rounded-xl bg-[#174d3a] px-5 py-3 font-bold text-white">Open kerstmarkt</a>
       </div>
-      {ordersResult.error ? <p className="mt-6 rounded-xl bg-red-50 p-4 text-red-800">De kerstmarktgegevens konden niet worden opgehaald.</p> :
-        <KerstmarktBeheer
-          initialOrders={(ordersResult.data || []) as never[]}
-          initialProducts={products}
-          settings={{
-            enabled: Boolean(settings?.enabled),
-            closesAt: settings?.closes_at || "2026-12-20T19:00:00Z",
-            shippingNl: Number(settings?.shipping_nl || 6.95),
-            shippingBe: Number(settings?.shipping_be || 10),
-            reservationHours: Number(settings?.reservation_hours || 48),
-          }}
-        />}
+      {ordersResult.error ? <p className="mt-6 rounded-xl bg-red-50 p-4 text-red-800">De kerstmarktgegevens konden niet worden opgehaald.</p> : <>
+        <KerstmarktInstellingen initialSettings={settings} />
+        <KerstmarktArtikelen initialProducts={products} />
+        <KerstmarktBeheer initialOrders={(ordersResult.data || []) as never[]} settings={settings} />
+      </>}
     </main>
   </div>;
 }

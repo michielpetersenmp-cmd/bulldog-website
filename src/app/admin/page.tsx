@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, Heart, Trophy, PawPrint, Plus, LogOut, Eye, Building2, CalendarDays, BookOpen } from "lucide-react";
+import { FileText, Heart, Trophy, PawPrint, Plus, LogOut, Eye, Building2, CalendarDays, BookOpen, ShoppingBag } from "lucide-react";
 import { useRouter } from "next/navigation";
 export const dynamic = "force-dynamic";
 
@@ -68,6 +68,15 @@ export default function AdminDashboardPage() {
       newHref: "/admin/acties/nieuw",
       count: stats.acties,
       color: "bg-green-50 text-green-600",
+    },
+    {
+      icon: ShoppingBag,
+      label: "Kerstmarkt",
+      desc: "Bestellingen, betalingen en verzendingen beheren",
+      href: "/admin/kerstmarkt",
+      newHref: null,
+      count: null,
+      color: "bg-red-50 text-red-700",
     },
     {
       icon: Building2,
@@ -139,7 +148,8 @@ export default function AdminDashboardPage() {
               { href: "/admin/posts", label: "Blog & Updates" },
               { href: "/admin/verhalen", label: "Verhalen" },
               { href: "/admin/acties", label: "Acties" },
-              { href: "/admin/veiling", label: "Veiling" },
+              { href: "/admin/kerstmarkt", label: "Kerstmarkt" },
+              { href: "/admin/veiling", label: "Veilingadministratie" },
               { href: "/admin/donateurs", label: "Donateurs" },
               { href: "/admin/boek", label: "Boek" },
               { href: "/admin/planner", label: "Planner" },

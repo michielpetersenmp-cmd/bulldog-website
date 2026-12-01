@@ -2,6 +2,8 @@ import AdminNav from "@/components/AdminNav";
 import { getSupabaseAdmin } from "@/lib/supabase";
 import { getVeilingTestLots } from "@/lib/veiling-test";
 import KerstmarktBeheer from "./KerstmarktBeheer";
+import KerstmarktArtikelen from "./KerstmarktArtikelen";
+import KerstmarktInstellingen from "./KerstmarktInstellingen";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Kerstmarktbeheer | Websitebeheer", robots: { index: false, follow: false } };

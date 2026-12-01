@@ -61,3 +61,16 @@ alter table public.kerstmarkt_order_items enable row level security;
 revoke all on public.kerstmarkt_settings from anon, authenticated;
 revoke all on public.kerstmarkt_orders from anon, authenticated;
 revoke all on public.kerstmarkt_order_items from anon, authenticated;
+
+
+-- Alleen kerstmarkt-specifieke wijzigingen; de veilingkavels blijven intact.
+create table if not exists public.kerstmarkt_products (
+  lot_id bigint primary key references public.veiling_test_lots(id) on delete cascade,
+  title_override text,
+  price_override numeric(10,2) check (price_override is null or price_override >= 0),
+  enabled boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.kerstmarkt_products enable row level security;
+revoke all on public.kerstmarkt_products from anon, authenticated;

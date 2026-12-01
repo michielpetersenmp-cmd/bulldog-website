@@ -148,3 +148,9 @@ export async function sendVeilingRegistrationMail(recipient: string, message: Ma
 export async function sendVeilingParticipantMail(recipient: string, message: MailMessage) {
   return sendVeilingRegistrationMail(recipient, message);
 }
+
+
+export async function sendVeilingAdminMail(message: MailMessage) {
+  const value = settings();
+  return sendSmtpMail(value.testRecipient, message);
+}

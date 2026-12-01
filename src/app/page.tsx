@@ -130,10 +130,10 @@ export default async function HomePage() {
                   Nu te bekijken
                 </div>
                 <h2 className="font-display text-2xl md:text-3xl font-bold text-primary mb-2">
-                  De Bulldogveiling staat online — bekijk de kavels!
+                  🎄 De Bulldog Kerstmarkt is geopend!
                 </h2>
                 <p className="text-gray-600 leading-relaxed">
-                  De eerste kavels staan nu online en de komende weken worden er nog veel meer toegevoegd. Bekijk alvast wat onze sponsors beschikbaar hebben gesteld en meld je aan, zodat je bericht krijgt wanneer de veiling op 15 november begint en je direct kunt bieden. De volledige opbrengst gaat naar Stichting Bulldog Steunfonds Nederland.
+                  Ontdek bijzondere cadeaus, hondenspullen en verrassingen die na onze veiling nog beschikbaar zijn. Bestel zonder account, ontvang alle gekozen artikelen in één e-mail en help met iedere aankoop Bulldogs in nood. Op = echt op!
                 </p>
               </div>
               <Link href="/veiling" className="btn-primary shrink-0">

@@ -18,7 +18,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/beleidsplan-2025-2028",
     "/privacyverklaring",
     "/contact",
-    "/shop",
+    "/shop",\n    "/kerstmarkt",
   ];
 
   return routes.map((route) => ({

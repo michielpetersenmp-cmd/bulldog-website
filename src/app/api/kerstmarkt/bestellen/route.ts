@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase";
-import { sendVeilingParticipantMail } from "@/lib/veiling-mail";
-import { getKerstmarktConfirmationTemplate } from "@/lib/kerstmarkt-mail";
+import { sendVeilingAdminMail, sendVeilingParticipantMail } from "@/lib/veiling-mail";
+import { getKerstmarktAdminTemplate, getKerstmarktConfirmationTemplate } from "@/lib/kerstmarkt-mail";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -126,6 +126,24 @@ export async function POST(request: Request) {
         confirmation_error: mailError instanceof Error ? mailError.message.slice(0, 500) : "Onbekende e-mailfout",
         updated_at: new Date().toISOString(),
       }).eq("id", order.id);
+    }
+
+    try {
+      const adminTemplate = getKerstmarktAdminTemplate({
+        name,
+        email,
+        orderNumber: Number(order.order_number),
+        items: eligible.map(lot => ({ lotNumber: lot.lot_number, title: lot.marketTitle, price: Number(lot.marketPrice) })),
+        subtotal,
+        shipping,
+        total,
+        country,
+        reservedUntil,
+        adminUrl: origin + "/admin/kerstmarkt",
+      });
+      await sendVeilingAdminMail(adminTemplate);
+    } catch (adminMailError) {
+      console.error("Kerstmarkt beheerdersmelding:", adminMailError);
     }
 
     return NextResponse.json({

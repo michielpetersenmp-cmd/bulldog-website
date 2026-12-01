@@ -44,20 +44,32 @@ export async function POST(request: Request) {
       ]);
     }
 
-    const [{ data: lots, error: lotsError }, { data: winners }, { data: unavailable }] = await Promise.all([
+    const [{ data: lots, error: lotsError }, { data: winners }, { data: unavailable }, { data: productOverrides }] = await Promise.all([
       admin.from("veiling_test_lots").select("id,lot_number,title,start_bid,active").in("id", lotIds),
       admin.from("veiling_winners").select("lot_id").in("lot_id", lotIds),
       admin.from("kerstmarkt_order_items").select("lot_id").in("lot_id", lotIds).in("status", activeStatuses),
+      admin.from("kerstmarkt_products").select("lot_id,title_override,price_override,enabled").in("lot_id", lotIds),
     ]);
     if (lotsError) throw lotsError;
     const winnerIds = new Set((winners || []).map(item => Number(item.lot_id)));
     const unavailableIds = new Set((unavailable || []).map(item => Number(item.lot_id)));
-    const eligible = (lots || []).filter(lot => lot.active && !winnerIds.has(Number(lot.id)) && !unavailableIds.has(Number(lot.id)));
+    const overrides = new Map((productOverrides || []).map(item => [Number(item.lot_id), item]));
+    const eligible = (lots || []).filter(lot => {
+      const override = overrides.get(Number(lot.id));
+      return lot.active && !winnerIds.has(Number(lot.id)) && !unavailableIds.has(Number(lot.id)) && (override?.enabled ?? true);
+    }).map(lot => {
+      const override = overrides.get(Number(lot.id));
+      return {
+        ...lot,
+        marketTitle: override?.title_override || lot.title,
+        marketPrice: override?.price_override == null ? Number(lot.start_bid) : Number(override.price_override),
+      };
+    });
     if (eligible.length !== lotIds.length) {
       return NextResponse.json({ error: "Eén of meer artikelen zijn zojuist gereserveerd of niet meer beschikbaar. Vernieuw de pagina en kies opnieuw." }, { status: 409 });
     }
 
-    const subtotal = eligible.reduce((sum, lot) => sum + Number(lot.start_bid), 0);
+    const subtotal = eligible.reduce((sum, lot) => sum + Number(lot.marketPrice), 0);
     const shipping = country === "BE" ? Number(settings.shipping_be) : Number(settings.shipping_nl);
     const total = subtotal + shipping;
     const reservedUntil = new Date(Date.now() + Number(settings.reservation_hours) * 60 * 60 * 1000).toISOString();
@@ -78,8 +90,8 @@ export async function POST(request: Request) {
       order_id: order.id,
       lot_id: lot.id,
       lot_number: lot.lot_number,
-      title: lot.title,
-      unit_price: lot.start_bid,
+      title: lot.marketTitle,
+      unit_price: lot.marketPrice,
       status: "reserved",
     }));
     const { error: itemError } = await admin.from("kerstmarkt_order_items").insert(items);
@@ -97,7 +109,7 @@ export async function POST(request: Request) {
       const template = getKerstmarktConfirmationTemplate({
         name,
         orderNumber: Number(order.order_number),
-        items: eligible.map(lot => ({ lotNumber: lot.lot_number, title: lot.title, price: Number(lot.start_bid) })),
+        items: eligible.map(lot => ({ lotNumber: lot.lot_number, title: lot.marketTitle, price: Number(lot.marketPrice) })),
         subtotal,
         shipping,
         total,

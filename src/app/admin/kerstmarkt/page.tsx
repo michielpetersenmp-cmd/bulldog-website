@@ -63,9 +63,9 @@ export default async function KerstmarktAdminPage() {
         <a href="/kerstmarkt" target="_blank" rel="noopener noreferrer" className="rounded-xl bg-[#174d3a] px-5 py-3 font-bold text-white">Open kerstmarkt</a>
       </div>
       {ordersResult.error ? <p className="mt-6 rounded-xl bg-red-50 p-4 text-red-800">De kerstmarktgegevens konden niet worden opgehaald.</p> : <>
+        <KerstmarktBeheer initialOrders={(ordersResult.data || []) as never[]} settings={settings} />
         <KerstmarktInstellingen initialSettings={settings} />
         <KerstmarktArtikelen initialProducts={products} />
-        <KerstmarktBeheer initialOrders={(ordersResult.data || []) as never[]} settings={settings} />
       </>}
     </main>
   </div>;

@@ -12,8 +12,56 @@ export async function PATCH(request: Request) {
   const admin = getSupabaseAdmin();
   try {
     const body = await request.json();
+
+    if (body.type === "product") {
+      const lotId = Number(body.lotId);
+      const title = String(body.title || "").trim();
+      const price = Number(body.price);
+      const enabled = body.enabled === true;
+      if (!Number.isInteger(lotId) || !title || title.length > 250 || !Number.isFinite(price) || price < 0 || price > 10000) {
+        return NextResponse.json({ error: "Controleer de titel en prijs." }, { status: 400 });
+      }
+      const [{ data: lot }, { data: winner }] = await Promise.all([
+        admin.from("veiling_test_lots").select("id,active").eq("id", lotId).maybeSingle(),
+        admin.from("veiling_winners").select("lot_id").eq("lot_id", lotId).maybeSingle(),
+      ]);
+      if (!lot?.active || winner) return NextResponse.json({ error: "Dit artikel hoort niet bij de overgebleven kerstmarktartikelen." }, { status: 409 });
+
+      const { error } = await admin.from("kerstmarkt_products").upsert({
+        lot_id: lotId, title_override: title, price_override: price, enabled, updated_at: new Date().toISOString(),
+      }, { onConflict: "lot_id" });
+      if (error) throw error;
+      return NextResponse.json({ ok: true, title, price, enabled });
+    }
+
+    if (body.type === "settings") {
+      const enabled = body.enabled === true;
+      const closesAt = new Date(String(body.closesAt || ""));
+      const shippingNl = Number(body.shippingNl);
+      const shippingBe = Number(body.shippingBe);
+      const reservationHours = Number(body.reservationHours);
+      if (Number.isNaN(closesAt.getTime()) || !Number.isFinite(shippingNl) || shippingNl < 0 || shippingNl > 1000 ||
+          !Number.isFinite(shippingBe) || shippingBe < 0 || shippingBe > 1000 ||
+          !Number.isInteger(reservationHours) || reservationHours < 1 || reservationHours > 168) {
+        return NextResponse.json({ error: "Controleer de sluitingsdatum, verzendkosten en reserveringsduur." }, { status: 400 });
+      }
+      const update = {
+        enabled,
+        closes_at: closesAt.toISOString(),
+        shipping_nl: shippingNl,
+        shipping_be: shippingBe,
+        reservation_hours: reservationHours,
+        updated_at: new Date().toISOString(),
+      };
+      const { error } = await admin.from("kerstmarkt_settings").update(update).eq("id", true);
+      if (error) throw error;
+      return NextResponse.json({ ok: true, settings: {
+        enabled, closesAt: update.closes_at, shippingNl, shippingBe, reservationHours,
+      }});
+    }
+
     const id = String(body.id || "");
-    const status = statuses.includes(body.status) ? body.status : null;
+    const status = statuses.includes(body.status as typeof statuses[number]) ? body.status : null;
     if (!id || !status) return NextResponse.json({ error: "Ongeldige bestelling of status." }, { status: 400 });
 
     const now = new Date().toISOString();
@@ -66,7 +114,7 @@ export async function POST(request: Request) {
       total: Number(order.total),
       country: order.country,
       reservedUntil: order.reserved_until,
-      marketUrl: `${origin}/kerstmarkt`,
+      marketUrl: origin + "/kerstmarkt",
       testMode: process.env.VERCEL_ENV !== "production",
     });
     await sendVeilingParticipantMail(order.email, template);

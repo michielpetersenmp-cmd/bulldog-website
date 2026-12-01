@@ -1,5 +1,6 @@
 import AdminNav from "@/components/AdminNav";
 import { getSupabaseAdmin } from "@/lib/supabase";
+import { getVeilingTestLots } from "@/lib/veiling-test";
 import KerstmarktBeheer from "./KerstmarktBeheer";
 
 export const dynamic = "force-dynamic";
@@ -7,26 +8,63 @@ export const metadata = { title: "Kerstmarktbeheer | Websitebeheer", robots: { i
 
 export default async function KerstmarktAdminPage() {
   const admin = getSupabaseAdmin();
-  const [{ data: orders, error }, { data: settings }] = await Promise.all([
+  const [lots, ordersResult, settingsResult, winnersResult, productsResult, reservedResult] = await Promise.all([
+    getVeilingTestLots("none"),
     admin.from("kerstmarkt_orders")
       .select("*,kerstmarkt_order_items(id,lot_id,lot_number,title,unit_price,status)")
       .order("created_at", { ascending: false }),
     admin.from("kerstmarkt_settings").select("*").eq("id", true).maybeSingle(),
+    admin.from("veiling_winners").select("lot_id"),
+    admin.from("kerstmarkt_products").select("lot_id,title_override,price_override,enabled"),
+    admin.from("kerstmarkt_order_items").select("lot_id,status").in("status", ["reserved","address_received","tikkie_sent","paid","shipped"]),
   ]);
 
+  const winnerIds = new Set((winnersResult.data || []).map(item => Number(item.lot_id)));
+  const overrides = new Map((productsResult.data || []).map(item => [Number(item.lot_id), item]));
+  const itemStatuses = new Map((reservedResult.data || []).map(item => [Number(item.lot_id), item.status]));
+
+  const products = lots
+    .filter(lot => lot.active && !winnerIds.has(Number(lot.id)))
+    .map(lot => {
+      const override = overrides.get(Number(lot.id));
+      return {
+        id: Number(lot.id),
+        lotNumber: Number(lot.lot_number),
+        title: override?.title_override || lot.title,
+        originalTitle: lot.title,
+        price: override?.price_override == null ? Number(lot.start_bid) : Number(override.price_override),
+        originalPrice: Number(lot.start_bid),
+        enabled: override?.enabled ?? true,
+        imageUrl: lot.photos?.[0]?.url || null,
+        orderStatus: itemStatuses.get(Number(lot.id)) || null,
+      };
+    })
+    .sort((a, b) => a.lotNumber - b.lotNumber);
+
+  const settings = settingsResult.data;
   return <div className="min-h-screen bg-bg">
     <AdminNav />
     <main className="mx-auto max-w-7xl px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div><p className="text-sm font-bold uppercase tracking-widest text-red-700">Bulldog Kerstmarkt 2026</p><h1 className="mt-2 text-3xl font-extrabold text-primary">Kerstmarktbeheer</h1><p className="mt-2 text-gray-600">Volg bestellingen van reservering tot verzending.</p></div>
-        <a href="/kerstmarkt" target="_blank" rel="noopener noreferrer" className="rounded-xl bg-[#174d3a] px-5 py-3 font-bold text-white">Open kerstmarkt ↗</a>
+        <div>
+          <p className="text-sm font-bold uppercase tracking-widest text-red-700">Bulldog Kerstmarkt 2026</p>
+          <h1 className="mt-2 text-3xl font-extrabold text-primary">Kerstmarktbeheer</h1>
+          <p className="mt-2 text-gray-600">Beheer artikelen, instellingen en bestellingen vanuit één overzicht.</p>
+        </div>
+        <a href="/kerstmarkt" target="_blank" rel="noopener noreferrer" className="rounded-xl bg-[#174d3a] px-5 py-3 font-bold text-white">Open kerstmarkt</a>
       </div>
-      {error ? <p className="mt-6 rounded-xl bg-red-50 p-4 text-red-800">De bestellingen konden niet worden opgehaald.</p> : <KerstmarktBeheer initialOrders={(orders || []) as never[]} settings={{
-        enabled: Boolean(settings?.enabled),
-        closesAt: settings?.closes_at || "2026-12-20T19:00:00Z",
-        shippingNl: Number(settings?.shipping_nl || 6.95),
-        shippingBe: Number(settings?.shipping_be || 10),
-      }} />}
+      {ordersResult.error ? <p className="mt-6 rounded-xl bg-red-50 p-4 text-red-800">De kerstmarktgegevens konden niet worden opgehaald.</p> :
+        <KerstmarktBeheer
+          initialOrders={(ordersResult.data || []) as never[]}
+          initialProducts={products}
+          settings={{
+            enabled: Boolean(settings?.enabled),
+            closesAt: settings?.closes_at || "2026-12-20T19:00:00Z",
+            shippingNl: Number(settings?.shipping_nl || 6.95),
+            shippingBe: Number(settings?.shipping_be || 10),
+            reservationHours: Number(settings?.reservation_hours || 48),
+          }}
+        />}
     </main>
   </div>;
 }

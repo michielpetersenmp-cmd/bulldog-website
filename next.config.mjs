@@ -10,6 +10,8 @@ const nextConfig = {
     ];
   },
   images: {
+    // Serve existing image files directly without Vercel image transformations.
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
